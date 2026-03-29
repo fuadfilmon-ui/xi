@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keno Pro MAX</title>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+:root {
+--bg:#0f0f0f;
+--gold:#f39c12;
+--green:#27ae60;
+--red:#e74c3c;
+--card:#1a1a1a;
+}
+
+body{
+background:var(--bg);
+color:#fff;
+font-family:sans-serif;
+text-align:center;
+margin:0;
+padding:10px;
+}
+
+.header{
+background:#111;
+padding:15px;
+border-radius:12px;
+border:1px solid var(--gold);
+}
+
+.balance{
+font-size:28px;
+color:var(--gold);
+font-weight:bold;
+}
+
+#currentNum{
+font-size:60px;
+margin:10px;
+color:var(--gold);
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(8,1fr);
+gap:5px;
+margin:10px 0;
+}
+
+.num{
+background:#222;
+padding:10px;
+border-radius:6px;
+cursor:pointer;
+transition:0.2s;
+}
+
+.num.selected{background:var(--gold);color:#000;}
+
+.num.drawn{
+background:#e74c3c !important;
+color:#fff;
+}
+
+.num.hit{
+background:#27ae60 !important;
+color:#fff;
+transform:scale(1.1);
+}
+
+.btn{
+width:100%;
+padding:15px;
+border:none;
+border-radius:10px;
+margin-top:5px;
+font-weight:bold;
+}
+
+.play{background:var(--gold);color:#000;}
+.dep{background:var(--green);}
+.with{background:var(--red);}
+
+#fake{
+font-size:13px;
+color:#aaa;
+margin-top:10px;
+height:20px;
+}
+</style>
+</head>
+
+<body ondblclick="adminLogin()">
+
+<div class="header">
+<div class="balance"><span id="bal">50</span> ETB</div>
+</div>
+
+<div id="currentNum">--</div>
+
+<input type="number" id="bet" value="10" min="10">
+
+<div class="grid" id="grid"></div>
+
+<button class="btn play" onclick="play()">🎰 PLAY</button>
+
+<button class="btn dep" onclick="deposit()">Deposit</button>
+<button class="btn with" onclick="withdraw()">Withdraw</button>
+
+<div id="fake"></div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+let balance = Number(localStorage.getItem("bal")) || 50;
+let selected = new Set();
+let playing=false;
+
+function save(){
+localStorage.setItem("bal",balance);
+document.getElementById("bal").innerText=balance.toFixed(2);
+}
+save();
+
+// GRID
+for(let i=1;i<=80;i++){
+let d=document.createElement("div");
+d.className="num";
+d.innerText=i;
+
+d.onclick=()=>{
+if(playing)return;
+
+if(selected.has(i)){
+selected.delete(i);
+d.classList.remove("selected");
+}else if(selected.size<5){
+selected.add(i);
+d.classList.add("selected");
+}
+};
+
+grid.appendChild(d);
+}
+
+// 🎰 GAME
+async function play(){
+
+let bet=Number(document.getElementById("bet").value);
+
+if(selected.size<2){
+alert("2+ numbers!");
+return;
+}
+
+if(balance<bet){
+alert("No balance!");
+return;
+}
+
+balance-=bet;
+save();
+playing=true;
+
+// RESET UI
+document.querySelectorAll('.num').forEach(n=>{
+n.classList.remove('drawn','hit');
+});
+
+// 🤖 FAKE PLAYER (START)
+let names=["Abel","Kalkidan","Dawit","Miki","Sami"];
+let fakeName=names[Math.floor(Math.random()*names.length)];
+let fakeAmt=Math.floor(Math.random()*500)+50;
+fake.innerText = "🎉 "+fakeName+" won "+fakeAmt+" ETB";
+
+// GENERATE WINNERS
+let winners=[];
+while(winners.length<20){
+let n=Math.floor(Math.random()*80)+1;
+if(!winners.includes(n)) winners.push(n);
+}
+
+// DRAW LOOP
+for(let n of winners){
+
+currentNum.innerText=n;
+
+// find element
+let el=[...document.querySelectorAll('.num')]
+.find(x=>Number(x.innerText)==n);
+
+if(el){
+
+// if selected → hit
+if(selected.has(n)){
+el.classList.add("hit");
+}else{
+el.classList.add("drawn");
+}
+
+}
+
+// ⏱ 1 SECOND DELAY
+await new Promise(r=>setTimeout(r,1000));
+}
+
+// RESULT
+let hit=[...selected].filter(x=>winners.includes(x)).length;
+let win=0;
+
+if(selected.size==2){
+if(hit==2) win=bet*3;
+if(hit==1) win=bet;
+}
+
+if(selected.size==5){
+if(hit==5) win=bet*100;
+if(hit==4) win=bet;
+}
+
+// PAYOUT
+if(win>0){
+balance+=win;
+alert("🎉 WIN "+win+" ETB");
+}else{
+alert("😢 LOST");
+}
+
+save();
+playing=false;
+}
+
+// 💰 DEPOSIT
+function deposit(){
+alert("Send to 0998012433");
+}
+
+// 💸 WITHDRAW
+function withdraw(){
+if(balance<100){
+alert("Min 100 ETB");
+return;
+}
+
+tg.sendData(JSON.stringify({
+type:"withdraw",
+amount:balance
+}));
+
+alert("Request sent!");
+}
+
+// 🔒 ADMIN
+function adminLogin(){
+let p=prompt("password");
+if(p==="1234"){
+let amt=prompt("Add balance:");
+balance+=Number(amt);
+save();
+}
+}
+</script>
+
+</body>
+</html>
